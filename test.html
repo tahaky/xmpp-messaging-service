@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XMPP Plate Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 500px;
+            height: 600px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.disconnected {
+            background: #ef4444;
+            box-shadow: 0 0 10px #ef4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .header-info h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .header-info p {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 2px;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f9fafb;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.sent {
+            align-items: flex-end;
+        }
+
+        .message.received {
+            align-items: flex-start;
+        }
+
+        .message-bubble {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            word-wrap: break-word;
+        }
+
+        .message.sent .message-bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.received .message-bubble {
+            background: white;
+            color: #1f2937;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .message-plate {
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #6b7280;
+        }
+
+        .message-time {
+            font-size: 10px;
+            margin-top: 4px;
+            opacity: 0.7;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .read-status {
+            font-size: 10px;
+            color: #10b981;
+        }
+
+        .delivered-status {
+            font-size: 10px;
+            color: #6b7280;
+        }
+
+        .typing-indicator {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            border-radius: 20px;
+            width: fit-content;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            animation: fadeIn 0.3s ease;
+            border: 2px solid rgba(102, 126, 234, 0.1);
+        }
+
+        .typing-indicator.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .typing-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .typing-content {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .typing-text {
+            font-size: 12px;
+            color: #6b7280;
+            font-weight: 500;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .typing-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            animation: typing 1.4s infinite ease-in-out;
+            box-shadow: 0 2px 4px rgba(102, 126, 234, 0.2);
+        }
+
+        .typing-dot:nth-child(1) {
+            animation-delay: 0s;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0) scale(1);
+                opacity: 0.7;
+            }
+            30% {
+                transform: translateY(-12px) scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        .input-container {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            gap: 12px;
+        }
+
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        #messageInput {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 24px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        #messageInput:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        #sendButton {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #sendButton:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(102, 126, 234, 0.3);
+        }
+
+        #sendButton:active {
+            transform: translateY(0);
+        }
+
+        #sendButton:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .connection-status {
+            padding: 8px 16px;
+            background: #fef3c7;
+            color: #92400e;
+            text-align: center;
+            font-size: 12px;
+            display: none;
+        }
+
+        .connection-status.show {
+            display: block;
+        }
+
+        .plate-selector {
+            margin-bottom: 12px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .plate-selector select {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="status-indicator" id="statusIndicator"></div>
+        <div class="header-info">
+            <h2>Araç Mesajlaşma</h2>
+            <p id="connectionStatus">Bağlanıyor...</p>
+        </div>
+    </div>
+
+    <div class="connection-status" id="connectionAlert">
+        WebSocket bağlantısı kuruluyor...
+    </div>
+
+    <div style="padding: 16px; background: white; border-bottom: 1px solid #e5e7eb;">
+        <div class="plate-selector">
+            <select id="myPlateSelect">
+                <option value="34abc123">34abc123 (Benim)</option>
+                <option value="06xyz789">06xyz789</option>
+                <option value="35def456">35def456</option>
+            </select>
+            <select id="targetPlateSelect">
+                <option value="06xyz789">06xyz789 (Hedef)</option>
+                <option value="34abc123">34abc123</option>
+                <option value="35def456">35def456</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="messages-container" id="messagesContainer">
+        <div class="typing-indicator" id="typingIndicator">
+            <div class="typing-avatar">🚗</div>
+            <div class="typing-content">
+                <span class="typing-text" id="typingPlate">06xyz789 yazıyor...</span>
+                <div class="typing-dots">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="input-container">
+        <div class="input-wrapper">
+            <input
+                    type="text"
+                    id="messageInput"
+                    placeholder="Mesajınızı yazın..."
+                    autocomplete="off"
+            >
+        </div>
+        <button id="sendButton" disabled>
+            <span>Gönder</span>
+            <span>→</span>
+        </button>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script>
+    let stompClient = null;
+    let plateNumber = "34abc123";
+    let targetPlate = "06xyz789";
+    let typingTimer;
+    let messageElements = {}; // Mesaj ID'lerini DOM elementleriyle eşleştir
+
+    const messagesContainer = document.getElementById('messagesContainer');
+    const messageInput = document.getElementById('messageInput');
+    const sendButton = document.getElementById('sendButton');
+    const statusIndicator = document.getElementById('statusIndicator');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const connectionAlert = document.getElementById('connectionAlert');
+    const typingIndicator = document.getElementById('typingIndicator');
+    const myPlateSelect = document.getElementById('myPlateSelect');
+    const targetPlateSelect = document.getElementById('targetPlateSelect');
+
+    myPlateSelect.addEventListener('change', function() {
+        plateNumber = this.value;
+        reconnect();
+    });
+
+    targetPlateSelect.addEventListener('change', function() {
+        targetPlate = this.value;
+    });
+
+    function connect() {
+        connectionAlert.classList.add('show');
+        connectionAlert.textContent = 'WebSocket bağlantısı kuruluyor...';
+
+        const socket = new SockJS('http://192.168.1.37:8080/ws/chat');
+        stompClient = Stomp.over(socket);
+        stompClient.debug = null;
+
+        stompClient.connect({}, function(frame) {
+            console.log('Connected: ' + frame);
+            statusIndicator.classList.remove('disconnected');
+            connectionStatus.textContent = 'Bağlı - ' + plateNumber;
+            connectionAlert.classList.remove('show');
+            sendButton.disabled = false;
+
+            // Mesajları dinle
+            stompClient.subscribe('/topic/messages/' + plateNumber, function(message) {
+                const msg = JSON.parse(message.body);
+                console.log('New message received:', msg);
+                handleIncomingMessage(msg);
+            });
+
+            // Typing indicator'ı dinle
+            stompClient.subscribe('/topic/chat-state/' + plateNumber, function(chatState) {
+                const state = JSON.parse(chatState.body);
+                console.log('Chat state:', state);
+                updateTypingIndicator(state);
+            });
+
+            // Delivery ve Read receipts dinle
+            stompClient.subscribe('/topic/receipts/' + plateNumber, function(receipt) {
+                const receiptData = JSON.parse(receipt.body);
+                console.log('Receipt received:', receiptData);
+                updateMessageStatus(receiptData);
+            });
+        }, function(error) {
+            console.error('Connection error:', error);
+            statusIndicator.classList.add('disconnected');
+            connectionStatus.textContent = 'Bağlantı kesildi';
+            connectionAlert.classList.add('show');
+            connectionAlert.textContent = 'Bağlantı hatası! Yeniden deneniyor...';
+            sendButton.disabled = true;
+            setTimeout(connect, 5000);
+        });
+    }
+
+    function reconnect() {
+        if (stompClient) {
+            stompClient.disconnect();
+        }
+        messagesContainer.innerHTML = `
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="typing-avatar">🚗</div>
+                <div class="typing-content">
+                    <span class="typing-text" id="typingPlate">Yazıyor...</span>
+                    <div class="typing-dots">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+        messageElements = {};
+        connect();
+    }
+
+    function handleIncomingMessage(msg) {
+        // Gelen mesajı görüntüle
+        const isSent = msg.fromPlateNumber === plateNumber;
+        displayMessage(msg, isSent);
+
+        // Eğer bu mesaj bize geldiyse, okundu bilgisi gönder
+        if (!isSent && msg.id) {
+            sendReadReceipt(msg.id);
+        }
+    }
+
+    function displayMessage(msg, isSent) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message ' + (isSent ? 'sent' : 'received');
+        messageDiv.dataset.messageId = msg.id;
+
+        // Mesaj içeriğini parse et
+        const content = msg.messageContent || msg.content || msg.message || '';
+        const senderPlate = msg.fromPlateNumber || msg.senderPlate || 'Bilinmeyen';
+        const timestamp = msg.timestamp ? new Date(msg.timestamp) : new Date();
+        const time = timestamp.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+        let statusHTML = '';
+        if (isSent) {
+            if (msg.isRead) {
+                statusHTML = '<span class="read-status">✓✓ Okundu</span>';
+            } else if (msg.isDelivered) {
+                statusHTML = '<span class="delivered-status">✓✓ İletildi</span>';
+            } else {
+                statusHTML = '<span class="delivered-status">✓ Gönderildi</span>';
+            }
+        }
+
+        messageDiv.innerHTML = `
+            ${!isSent ? `<div class="message-plate">${senderPlate}</div>` : ''}
+            <div class="message-bubble">${content}</div>
+            <div class="message-time">
+                ${time}
+                ${statusHTML}
+            </div>
+        `;
+
+        messagesContainer.appendChild(messageDiv);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+        // Mesajı ID ile sakla
+        if (msg.id) {
+            messageElements[msg.id] = messageDiv;
+        }
+    }
+
+    function updateMessageStatus(receiptData) {
+        const messageId = receiptData.messageId;
+        const messageDiv = messageElements[messageId];
+
+        if (!messageDiv) return;
+
+        const timeDiv = messageDiv.querySelector('.message-time');
+        if (!timeDiv) return;
+
+        let statusHTML = '';
+        if (receiptData.isRead || receiptData.type === 'READ') {
+            statusHTML = '<span class="read-status">✓✓ Okundu</span>';
+        } else if (receiptData.isDelivered || receiptData.type === 'DELIVERED') {
+            statusHTML = '<span class="delivered-status">✓✓ İletildi</span>';
+        }
+
+        // Mevcut zamanı koru, sadece durumu güncelle
+        const timeText = timeDiv.childNodes[0].textContent.trim();
+        timeDiv.innerHTML = `${timeText} ${statusHTML}`;
+    }
+
+    function sendReadReceipt(messageId) {
+        if (stompClient && stompClient.connected) {
+            stompClient.send("/app/read-receipt", {}, JSON.stringify({
+                messageId: messageId,
+                plateNumber: plateNumber
+            }));
+            console.log('Read receipt sent for message:', messageId);
+        }
+    }
+
+    function updateTypingIndicator(state) {
+        const typingPlateText = document.getElementById('typingPlate');
+
+        if (state.state === 'COMPOSING' && state.plateNumber !== plateNumber) {
+            typingIndicator.classList.add('active');
+            if (typingPlateText) {
+                typingPlateText.textContent = `${state.plateNumber} yazıyor...`;
+            }
+        } else {
+            typingIndicator.classList.remove('active');
+        }
+    }
+
+    async function sendMessage() {
+        const message = messageInput.value.trim();
+        if (!message) return;
+
+        // Geçici mesaj objesi oluştur (hemen göstermek için)
+        const tempMessage = {
+            id: Date.now(), // Geçici ID
+            fromPlateNumber: plateNumber,
+            toPlateNumber: targetPlate,
+            messageContent: message,
+            messageType: 'TEXT',
+            timestamp: new Date().toISOString(),
+            isDelivered: false,
+            isRead: false
+        };
+
+        // Mesajı hemen göster
+        displayMessage(tempMessage, true);
+        messageInput.value = '';
+        sendTypingIndicator('ACTIVE');
+
+        try {
+            // REST API ile mesaj gönder
+            const response = await fetch('http://192.168.1.37:8080/api/messages/send', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    fromPlateNumber: plateNumber,
+                    toPlateNumber: targetPlate,
+                    messageContent: message,
+                    messageType: 'TEXT'
+                })
+            });
+
+            if (response.ok) {
+                const sentMessage = await response.json();
+                console.log('Message sent successfully:', sentMessage);
+
+                // Geçici mesajı gerçek mesajla güncelle
+                if (messageElements[tempMessage.id]) {
+                    delete messageElements[tempMessage.id];
+                    messageElements[sentMessage.id] = messageElements[tempMessage.id];
+                }
+            } else {
+                const errorText = await response.text();
+                console.error('Failed to send message:', response.status, errorText);
+                alert(`Mesaj gönderilemedi! Hata: ${response.status}`);
+            }
+        } catch (error) {
+            console.error('Error sending message:', error);
+            console.error('Error details:', error.message);
+            alert(`Mesaj gönderilirken hata oluştu! ${error.message}`);
+        }
+    }
+
+    function sendTypingIndicator(state) {
+        if (stompClient && stompClient.connected) {
+            stompClient.send("/app/chat-state", {}, JSON.stringify({
+                plateNumber: plateNumber,
+                chatWithPlate: targetPlate,
+                state: state
+            }));
+        }
+    }
+
+    messageInput.addEventListener('input', function() {
+        if (this.value.trim()) {
+            sendTypingIndicator('COMPOSING');
+        } else {
+            sendTypingIndicator('ACTIVE');
+        }
+    });
+
+    messageInput.addEventListener('keyup', function(e) {
+        if (e.key === 'Enter') {
+            sendMessage();
+        } else {
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                sendTypingIndicator('PAUSED');
+            }, 3000);
+        }
+    });
+
+    sendButton.addEventListener('click', sendMessage);
+
+    connect();
+</script>
+</body>
+</html>
